@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Writing Assistant</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Music Assistant">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0d14;
+    --surface: #161622;
+    --surface2: #1e1e2e;
+    --border: #2a2a3e;
+    --accent: #7c6af7;
+    --accent2: #f76a8c;
+    --accent3: #6af7c8;
+    --accent4: #f7c46a;
+    --text: #e8e8f0;
+    --muted: #7878a0;
+    --radius: 10px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
+  h1 { font-size: 1.8rem; font-weight: 700; }
+  h2 { font-size: 1.15rem; font-weight: 600; color: var(--accent); margin-bottom: 12px; }
+  h3 { font-size: 0.95rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 18px 28px; display: flex; align-items: center; gap: 14px; }
+  header .logo { font-size: 1.6rem; }
+  header p { color: var(--muted); font-size: 0.88rem; }
+  #install-btn { display:none; background:var(--surface2); border:1px solid var(--accent); color:var(--accent); padding:7px 14px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:600; margin-left:auto; white-space:nowrap; }
+  #install-btn:hover { background: color-mix(in srgb, var(--accent) 15%, var(--surface2)); }
+
+  nav { display: flex; gap: 4px; padding: 14px 28px; background: var(--surface2); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  nav button { background: none; border: 1px solid var(--border); color: var(--muted); padding: 7px 16px; border-radius: 20px; cursor: pointer; white-space: nowrap; font-size: 0.88rem; transition: all 0.15s; }
+  nav button.active, nav button:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  main { padding: 24px 28px; max-width: 960px; }
+
+  section { display: none; }
+  section.active { display: block; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+
+  label { color: var(--muted); font-size: 0.85rem; display: block; margin-bottom: 5px; }
+  select, input[type=text] { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 7px; font-size: 0.95rem; outline: none; }
+  select:focus, input:focus { border-color: var(--accent); }
+  select { cursor: pointer; }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+  .col { display: flex; flex-direction: column; }
+
+  button.btn { background: var(--accent); border: none; color: #fff; padding: 9px 20px; border-radius: 7px; cursor: pointer; font-size: 0.93rem; font-weight: 600; transition: opacity 0.15s; }
+  button.btn:hover { opacity: 0.85; }
+  button.btn.secondary { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+  button.btn.secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .chord-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .chord-pill { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; cursor: pointer; transition: all 0.15s; text-align: center; min-width: 70px; }
+  .chord-pill:hover, .chord-pill.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--surface2)); }
+  .chord-pill .roman { font-size: 0.75rem; color: var(--muted); }
+  .chord-pill .name { font-weight: 700; font-size: 1rem; }
+  .chord-pill .quality { font-size: 0.75rem; color: var(--accent4); }
+  .chord-pill.dim .name { color: var(--accent2); }
+  .chord-pill.maj7 .name { color: var(--accent3); }
+  .chord-pill.dom7 .name { color: var(--accent4); }
+
+  .notes-display { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .note-badge { background: var(--accent); color: #fff; border-radius: 6px; padding: 4px 12px; font-size: 0.88rem; font-weight: 700; }
+  .note-badge.root { background: var(--accent2); }
+  .note-badge.third { background: var(--accent); }
+  .note-badge.fifth { background: var(--accent3); color: #000; }
+  .note-badge.seventh { background: var(--accent4); color: #000; }
+  .note-badge.extra { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+
+  .inversion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+  .inversion-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .inversion-card h4 { font-size: 0.9rem; font-weight: 700; color: var(--accent3); margin-bottom: 6px; }
+  .inversion-card .bass { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  .inversion-card .voicing { font-size: 0.82rem; letter-spacing: 0.03em; }
+
+  .scale-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .scale-note { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: 700; font-size: 0.92rem; background: var(--surface2); border: 1px solid var(--border); }
+  .scale-note.root { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .scale-note.characteristic { background: color-mix(in srgb, var(--accent3) 25%, var(--surface2)); border-color: var(--accent3); }
+
+  .poly-section { margin-top: 14px; }
+  .poly-card { background: var(--surface2); border: 1px solid var(--accent4); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .poly-card h4 { color: var(--accent4); font-size: 0.95rem; margin-bottom: 4px; }
+  .poly-card .desc { color: var(--muted); font-size: 0.83rem; margin-bottom: 8px; }
+
+  .suggestion-list { list-style: none; }
+  .suggestion-list li { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+  .suggestion-list li:last-child { border-bottom: none; }
+  .suggestion-list li span { color: var(--accent4); font-weight: 700; margin-right: 8px; }
+
+  .tag { display: inline-block; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 0.75rem; color: var(--muted); margin: 2px; }
+  .tag.mood-tense { border-color: var(--accent2); color: var(--accent2); }
+  .tag.mood-warm { border-color: var(--accent4); color: var(--accent4); }
+  .tag.mood-cool { border-color: var(--accent3); color: var(--accent3); }
+  .tag.mood-dark { border-color: #8888cc; color: #8888cc; }
+
+  .prog-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .prog-pill { background: var(--surface2); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 14px; font-size: 0.88rem; font-weight: 600; color: var(--accent); }
+  .prog-arrow { color: var(--muted); display: flex; align-items: center; font-size: 1.1rem; }
+
+  .detail-box { background: var(--surface2); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 12px 16px; margin-top: 12px; font-size: 0.88rem; line-height: 1.65; color: var(--text); }
+  .detail-box strong { color: var(--accent3); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } main { padding: 16px; } header { padding: 14px 16px; } nav { padding: 10px 16px; } }
+
+  .kbd-shortcut { font-family: monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 0.78rem; color: var(--muted); }
+
+  details { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-top: 8px; }
+  details summary { padding: 10px 14px; cursor: pointer; font-size: 0.88rem; color: var(--muted); background: var(--surface2); list-style: none; display: flex; justify-content: space-between; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: '+'; font-size: 1rem; }
+  details[open] summary::after { content: '-'; }
+  details > div { padding: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎵</div>
+  <div>
+    <h1>Music Writing Assistant</h1>
+    <p>Chords, inversions, keys, superimposed harmonies, and melody scales</p>
+  </div>
+  <button id="install-btn" onclick="installApp()">+ Add to Home Screen</button>
+</header>
+
+<nav>
+  <button class="active" data-tab="keys">Key Explorer</button>
+  <button data-tab="builder">Chord Builder</button>
+  <button data-tab="inversions">Inversions</button>
+  <button data-tab="superimposed">Superimposed</button>
+  <button data-tab="scales">Melody Scales</button>
+  <button data-tab="progressions">Progressions</button>
+  <button data-tab="world">World Scales</button>
+  <button data-tab="time">Time Signatures</button>
+</nav>
+
+<main>
+
+<!-- KEY EXPLORER -->
+<section id="keys" class="active">
+  <div class="card">
+    <h2>Chords in a Key</h2>
+    <div class="row">
+      <div class="col"><label>Root Note</label>
+        <select id="key-root">
+          <option>C</option><option>C#/Db</option><option>D</option><option>D#/Eb</option>
+          <option>E</option><option>F</option><option>F#/Gb</option><option>G</option>
+          <option>G#/Ab</option><option>A</option><option>A#/Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Mode / Scale</label>
+        <select id="key-mode">
+          <option value="major">Major (Ionian)</option>
+          <option value="minor">Natural Minor (Aeolian)</option>
+          <option value="harmonicMinor">Harmonic Minor</option>
+          <option value="melodicMinor">Melodic Minor</option>
+          <option value="dorian">Dorian</option>
+          <option value="phrygian">Phrygian</option>
+          <option value="lydian">Lydian</option>
+          <option value="mixolydian">Mixolydian</option>
+          <option value="locrian">Locrian</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildKey()">Show Chords</button>
+    </div>
+    <div id="key-output"></div>
+  </div>
+  <div class="card" id="chord-detail-card" style="display:none">
+    <h2 id="chord-detail-title">Chord Detail</h2>
+    <div id="chord-detail-body"></div>
+  </div>
+</section>
+
+<!-- CHORD BUILDER -->
+<section id="builder">
+  <div class="card">
+    <h2>Build Any Chord</h2>
+    <div class="row">
+      <div class="col"><label>Root</label>
+        <select id="b-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Chord Type</label>
+        <select id="b-type">
+          <optgroup label="Triads">
+            <option value="maj">Major</option>
+            <option value="min">Minor</option>
+            <option value="dim">Diminished</option>
+            <option value="aug">Augmented</option>
+            <option value="sus2">Sus2</option>
+            <option value="sus4">Sus4</option>
+          </optgroup>
+          <optgroup label="Seventh Chords">
+            <option value="maj7">Major 7</option>
+            <option value="min7">Minor 7</option>
+            <option value="dom7">Dominant 7</option>
+            <option value="dim7">Diminished 7</option>
+            <option value="hdim7">Half-Diminished 7 (m7b5)</option>
+            <option value="minmaj7">Minor Major 7</option>
+            <option value="augmaj7">Augmented Major 7</option>
+            <option value="aug7">Augmented 7 (7#5)</option>
+          </optgroup>
+          <optgroup label="Extended">
+            <option value="maj9">Major 9</option>
+            <option value="min9">Minor 9</option>
+            <option value="dom9">Dominant 9</option>
+            <option value="maj11">Major 11</option>
+            <option value="min11">Minor 11</option>
+            <option value="dom11">Dominant 11</option>
+            <option value="maj13">Major 13</option>
+            <option value="min13">Minor 13</option>
+            <option value="dom13">Dominant 13</option>
+          </optgroup>
+          <optgroup label="Altered">
+            <option value="dom7b9">7b9</option>
+            <option value="dom7s9">7#9 (Hendrix)</option>
+            <option value="dom7b5">7b5</option>
+            <option value="dom7s11">7#11 (Lydian Dom)</option>
+            <option value="dom7b13">7b13</option>
+            <option value="dom7alt">7alt</option>
+          </optgroup>
+          <optgroup label="Add Chords">
+            <option value="add9">Add9</option>
+            <option value="add11">Add11</option>
+            <option value="majadd9">Minor Add9</option>
+            <option value="6">Major 6</option>
+            <option value="min6">Minor 6</option>
+            <option value="69">6/9</option>
+          </optgroup>
+        </select>
+      </div>
+      <button class="btn" onclick="buildChord()">Build</button>
+    </div>
+    <div id="builder-output"></div>
+  </div>
+</section>
+
+<!-- INVERSIONS -->
+<section id="inversions">
+  <div class="card">
+    <h2>Chord Inversions</h2>
+    <div class="row">
+      <div class="col"><label>Root</label>
+        <select id="inv-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Chord Type</label>
+        <select id="inv-type">
+          <option value="maj">Major</option>
+          <option value="min">Minor</option>
+          <option value="dim">Diminished</option>
+          <option value="aug">Augmented</option>
+          <option value="sus2">Sus2</option>
+          <option value="sus4">Sus4</option>
+          <option value="maj7">Major 7</option>
+          <option value="min7">Minor 7</option>
+          <option value="dom7">Dominant 7</option>
+          <option value="dim7">Diminished 7</option>
+          <option value="hdim7">Half-Diminished 7</option>
+          <option value="maj9">Major 9</option>
+          <option value="min9">Minor 9</option>
+          <option value="dom9">Dominant 9</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildInversions()">Show Inversions</button>
+    </div>
+    <div id="inversions-output"></div>
+    <div class="detail-box" style="margin-top:16px">
+      <strong>What are inversions?</strong> An inversion rearranges which note is on the bottom (bass). The <strong>root position</strong> has the root in the bass. The <strong>1st inversion</strong> puts the 3rd in the bass — creating a lighter, less grounded sound. The <strong>2nd inversion</strong> puts the 5th in the bass — unstable, often used as a passing chord. For 7th chords, the <strong>3rd inversion</strong> puts the 7th in the bass — smooth voice-leading tool. Notation: C/E means "C major with E in the bass."
+    </div>
+  </div>
+</section>
+
+<!-- SUPERIMPOSED -->
+<section id="superimposed">
+  <div class="card">
+    <h2>Superimposed / Polychords</h2>
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px">Play two chords simultaneously to create complex harmony. The upper chord is superimposed over the lower bass chord.</p>
+    <div class="row">
+      <div class="col"><label>Bass Chord Root</label>
+        <select id="poly-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Bass Chord Type</label>
+        <select id="poly-bass-type">
+          <option value="maj">Major</option><option value="min">Minor</option>
+          <option value="dom7">Dominant 7</option><option value="maj7">Major 7</option>
+          <option value="min7">Minor 7</option>
+        </select>
+      </div>
+      <div class="col"><label>Upper Chord Root</label>
+        <select id="poly-upper-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Upper Chord Type</label>
+        <select id="poly-upper-type">
+          <option value="maj">Major</option><option value="min">Minor</option>
+          <option value="dom7">Dominant 7</option><option value="maj7">Major 7</option>
+          <option value="min7">Minor 7</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildPoly()">Superimpose</button>
+    </div>
+    <div id="poly-output"></div>
+  </div>
+  <div class="card">
+    <h2>Classic Superimpositions</h2>
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:12px">Common upper-structure triads over dominant chords — a staple of jazz harmony.</p>
+    <div class="row"><div class="col"><label>Over this dominant chord root:</label>
+      <select id="ust-root">
+        <option>C</option><option>F</option><option>Bb</option><option>Eb</option><option>Ab</option>
+        <option>Db</option><option>Gb</option><option>B</option><option>E</option><option>A</option>
+        <option>D</option><option>G</option>
+      </select>
+    </div>
+    <button class="btn" onclick="buildUST()">Show Upper Structures</button></div>
+    <div id="ust-output"></div>
+  </div>
+</section>
+
+<!-- SCALES -->
+<section id="scales">
+  <div class="card">
+    <h2>Melody Scales for a Chord</h2>
+    <div class="row">
+      <div class="col"><label>Chord Root</label>
+        <select id="sc-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Chord Type</label>
+        <select id="sc-type">
+          <option value="maj">Major</option>
+          <option value="min">Minor</option>
+          <option value="dom7">Dominant 7</option>
+          <option value="maj7">Major 7</option>
+          <option value="min7">Minor 7</option>
+          <option value="dim7">Diminished 7</option>
+          <option value="hdim7">Half-Diminished (m7b5)</option>
+          <option value="aug">Augmented</option>
+          <option value="minmaj7">Minor Major 7</option>
+          <option value="dom7s11">7#11</option>
+          <option value="dom7b9">7b9</option>
+          <option value="dom7alt">7alt</option>
+          <option value="sus4">Sus4</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildScales()">Find Scales</button>
+    </div>
+    <div id="scales-output"></div>
+  </div>
+  <div class="card">
+    <h2>Scale Browser</h2>
+    <div class="row">
+      <div class="col"><label>Root</label>
+        <select id="sb-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Scale</label>
+        <select id="sb-scale">
+          <option value="major">Major (Ionian)</option>
+          <option value="dorian">Dorian</option>
+          <option value="phrygian">Phrygian</option>
+          <option value="lydian">Lydian</option>
+          <option value="mixolydian">Mixolydian</option>
+          <option value="minor">Natural Minor (Aeolian)</option>
+          <option value="locrian">Locrian</option>
+          <option value="harmonicMinor">Harmonic Minor</option>
+          <option value="melodicMinor">Melodic Minor (Jazz)</option>
+          <option value="dorianb2">Phrygian #6 (Dorian b2)</option>
+          <option value="lydianAug">Lydian Augmented</option>
+          <option value="lydianDom">Lydian Dominant</option>
+          <option value="mixb6">Mixolydian b6</option>
+          <option value="locrianN2">Locrian #2 (Half-Dim)</option>
+          <option value="altered">Altered (Super Locrian)</option>
+          <option value="wholeTone">Whole Tone</option>
+          <option value="dimHW">Diminished (HW)</option>
+          <option value="dimWH">Diminished (WH)</option>
+          <option value="pentatonicMaj">Pentatonic Major</option>
+          <option value="pentatonicMin">Pentatonic Minor</option>
+          <option value="blues">Blues</option>
+          <option value="bebopMaj">Bebop Major</option>
+          <option value="bebopDom">Bebop Dominant</option>
+        </select>
+      </div>
+      <button class="btn" onclick="browseScale()">Show Scale</button>
+    </div>
+    <div id="scale-browser-output"></div>
+  </div>
+</section>
+
+<!-- PROGRESSIONS -->
+<section id="progressions">
+  <div class="card">
+    <h2>Common Progressions in a Key</h2>
+    <div class="row">
+      <div class="col"><label>Root</label>
+        <select id="prog-root">
+          <option>C</option><option>C#/Db</option><option>D</option><option>D#/Eb</option>
+          <option>E</option><option>F</option><option>F#/Gb</option><option>G</option>
+          <option>G#/Ab</option><option>A</option><option>A#/Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Mode</label>
+        <select id="prog-mode">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+          <option value="dorian">Dorian</option>
+          <option value="mixolydian">Mixolydian</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildProgressions()">Show Progressions</button>
+    </div>
+    <div id="prog-output"></div>
+  </div>
+</section>
+
+<!-- WORLD SCALES -->
+<section id="world">
+  <div class="card">
+    <h2>World Music Scales</h2>
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px">Explore scales from musical traditions around the world. Select a region and root note.</p>
+    <div class="row">
+      <div class="col"><label>Root Note</label>
+        <select id="world-root">
+          <option>C</option><option>C#</option><option>Db</option><option>D</option>
+          <option>D#</option><option>Eb</option><option>E</option><option>F</option>
+          <option>F#</option><option>Gb</option><option>G</option><option>G#</option>
+          <option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option>
+        </select>
+      </div>
+      <div class="col"><label>Region / Country</label>
+        <select id="world-region">
+          <option value="all">All Regions</option>
+          <option value="ethiopia">Ethiopia</option>
+          <option value="japan">Japan</option>
+          <option value="india">India (Raga-derived)</option>
+          <option value="arabic">Arabic / Middle Eastern</option>
+          <option value="turkish">Turkish / Ottoman</option>
+          <option value="hungarian">Hungarian / Gypsy / Romani</option>
+          <option value="persian">Persian</option>
+          <option value="china">China</option>
+          <option value="celtic">Celtic / Irish / Scottish</option>
+          <option value="indonesia">Indonesia / Gamelan</option>
+          <option value="spanish">Spanish / Flamenco</option>
+          <option value="balkan">Balkan</option>
+          <option value="blues-american">American Blues</option>
+        </select>
+      </div>
+      <button class="btn" onclick="buildWorldScales()">Show Scales</button>
+    </div>
+    <div id="world-output"></div>
+  </div>
+</section>
+
+<!-- TIME SIGNATURES -->
+<section id="time">
+  <div class="card">
+    <h2>Time Signatures</h2>
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px">Understand how different time signatures feel, how they subdivide, and which genres use them.</p>
+    <div class="row">
+      <div class="col"><label>Category</label>
+        <select id="time-cat" onchange="buildTimeSignatures()">
+          <option value="all">All</option>
+          <option value="simple">Simple (2, 3, 4 beats)</option>
+          <option value="compound">Compound (6, 9, 12)</option>
+          <option value="odd">Odd / Asymmetric (5, 7, 11…)</option>
+          <option value="additive">Additive / Mixed</option>
+          <option value="complex">Complex / Polyrhythmic</option>
+        </select>
+      </div>
+    </div>
+    <div id="time-output"></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+// ─── Music Data ───────────────────────────────────────────────────────────────
+
+const CHROMATIC = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const ENHARMONIC = { 'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb', 'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#' };
+
+const INTERVALS = {
+  '1':0, 'b2':1, '2':2, 'b3':3, '3':4, '4':5, '#4':6, 'b5':6, '5':7,
+  '#5':8, 'b6':8, '6':9, 'bb7':9, 'b7':10, '7':11, 'b9':13, '9':14,
+  '#9':15, '11':17, '#11':18, 'b13':20, '13':21
+};
+
+const CHORD_FORMULAS = {
+  maj:      { name:'Major',           symbol:'',     intervals:['1','3','5'],                 degrees:['Root','3rd','5th'] },
+  min:      { name:'Minor',           symbol:'m',    intervals:['1','b3','5'],                degrees:['Root','b3rd','5th'] },
+  dim:      { name:'Diminished',      symbol:'°',    intervals:['1','b3','b5'],               degrees:['Root','b3rd','b5th'] },
+  aug:      { name:'Augmented',       symbol:'+',    intervals:['1','3','#5'],                degrees:['Root','3rd','#5th'] },
+  sus2:     { name:'Sus2',            symbol:'sus2', intervals:['1','2','5'],                 degrees:['Root','2nd','5th'] },
+  sus4:     { name:'Sus4',            symbol:'sus4', intervals:['1','4','5'],                 degrees:['Root','4th','5th'] },
+  maj7:     { name:'Major 7',         symbol:'maj7', intervals:['1','3','5','7'],             degrees:['Root','3rd','5th','7th'] },
+  min7:     { name:'Minor 7',         symbol:'m7',   intervals:['1','b3','5','b7'],           degrees:['Root','b3rd','5th','b7th'] },
+  dom7:     { name:'Dominant 7',      symbol:'7',    intervals:['1','3','5','b7'],            degrees:['Root','3rd','5th','b7th'] },
+  dim7:     { name:'Diminished 7',    symbol:'°7',   intervals:['1','b3','b5','bb7'],         degrees:['Root','b3rd','b5th','bb7th'] },
+  hdim7:    { name:'Half-Dim 7',      symbol:'ø7',   intervals:['1','b3','b5','b7'],          degrees:['Root','b3rd','b5th','b7th'] },
+  minmaj7:  { name:'Minor Major 7',   symbol:'mMaj7',intervals:['1','b3','5','7'],            degrees:['Root','b3rd','5th','7th'] },
+  augmaj7:  { name:'Aug Major 7',     symbol:'+Maj7',intervals:['1','3','#5','7'],            degrees:['Root','3rd','#5th','7th'] },
+  aug7:     { name:'Aug Dom 7 (7#5)', symbol:'7#5',  intervals:['1','3','#5','b7'],           degrees:['Root','3rd','#5th','b7th'] },
+  maj9:     { name:'Major 9',         symbol:'maj9', intervals:['1','3','5','7','9'],         degrees:['Root','3rd','5th','7th','9th'] },
+  min9:     { name:'Minor 9',         symbol:'m9',   intervals:['1','b3','5','b7','9'],       degrees:['Root','b3rd','5th','b7th','9th'] },
+  dom9:     { name:'Dominant 9',      symbol:'9',    intervals:['1','3','5','b7','9'],        degrees:['Root','3rd','5th','b7th','9th'] },
+  maj11:    { name:'Major 11',        symbol:'maj11',intervals:['1','3','5','7','9','11'],    degrees:['Root','3rd','5th','7th','9th','11th'] },
+  min11:    { name:'Minor 11',        symbol:'m11',  intervals:['1','b3','5','b7','9','11'],  degrees:['Root','b3rd','5th','b7th','9th','11th'] },
+  dom11:    { name:'Dominant 11',     symbol:'11',   intervals:['1','3','5','b7','9','11'],   degrees:['Root','3rd','5th','b7th','9th','11th'] },
+  maj13:    { name:'Major 13',        symbol:'maj13',intervals:['1','3','5','7','9','11','13'],  degrees:['Root','3rd','5th','7th','9th','11th','13th'] },
+  min13:    { name:'Minor 13',        symbol:'m13',  intervals:['1','b3','5','b7','9','11','13'],degrees:['Root','b3rd','5th','b7th','9th','11th','13th'] },
+  dom13:    { name:'Dominant 13',     symbol:'13',   intervals:['1','3','5','b7','9','11','13'], degrees:['Root','3rd','5th','b7th','9th','11th','13th'] },
+  dom7b9:   { name:'7b9',             symbol:'7b9',  intervals:['1','3','5','b7','b9'],       degrees:['Root','3rd','5th','b7th','b9th'] },
+  dom7s9:   { name:'7#9 (Hendrix)',   symbol:'7#9',  intervals:['1','3','5','b7','#9'],       degrees:['Root','3rd','5th','b7th','#9th'] },
+  dom7b5:   { name:'7b5',             symbol:'7b5',  intervals:['1','3','b5','b7'],           degrees:['Root','3rd','b5th','b7th'] },
+  dom7s11:  { name:'7#11 (Lydian Dom)',symbol:'7#11', intervals:['1','3','5','b7','9','#11'], degrees:['Root','3rd','5th','b7th','9th','#11th'] },
+  dom7b13:  { name:'7b13',            symbol:'7b13', intervals:['1','3','5','b7','9','b13'],  degrees:['Root','3rd','5th','b7th','9th','b13th'] },
+  dom7alt:  { name:'7alt',            symbol:'7alt', intervals:['1','3','b7','b9','#9','b13'],degrees:['Root','3rd','b7th','b9th','#9th','b13th'] },
+  add9:     { name:'Add9',            symbol:'add9', intervals:['1','3','5','9'],             degrees:['Root','3rd','5th','9th'] },
+  add11:    { name:'Add11',           symbol:'add11',intervals:['1','3','5','11'],            degrees:['Root','3rd','5th','11th'] },
+  majadd9:  { name:'Minor Add9',      symbol:'madd9',intervals:['1','b3','5','9'],            degrees:['Root','b3rd','5th','9th'] },
+  '6':      { name:'Major 6',         symbol:'6',    intervals:['1','3','5','6'],             degrees:['Root','3rd','5th','6th'] },
+  min6:     { name:'Minor 6',         symbol:'m6',   intervals:['1','b3','5','6'],            degrees:['Root','b3rd','5th','6th'] },
+  '69':     { name:'6/9',             symbol:'6/9',  intervals:['1','3','5','6','9'],         degrees:['Root','3rd','5th','6th','9th'] },
+};
+
+const SCALE_FORMULAS = {
+  major:        { name:'Major (Ionian)',         steps:[2,2,1,2,2,2,1],  desc:'The foundational Western scale. Bright, happy, resolved.' },
+  dorian:       { name:'Dorian',                 steps:[2,1,2,2,2,1,2],  desc:'Minor with a raised 6th. Jazzy, slightly bluesy, cooler than natural minor.' },
+  phrygian:     { name:'Phrygian',               steps:[1,2,2,2,1,2,2],  desc:'Minor with b2. Spanish/flamenco flavor. Dark and tense.' },
+  lydian:       { name:'Lydian',                 steps:[2,2,2,1,2,2,1],  desc:'Major with #4. Dreamy, floating, otherworldly.' },
+  mixolydian:   { name:'Mixolydian',             steps:[2,2,1,2,2,1,2],  desc:'Major with b7. Rock, blues, gospel. Dominant without tension.' },
+  minor:        { name:'Natural Minor (Aeolian)',steps:[2,1,2,2,1,2,2],  desc:'Natural minor. Sad, introspective, foundational.' },
+  locrian:      { name:'Locrian',                steps:[1,2,2,1,2,2,2],  desc:'Diminished root. Unstable, rarely used as a tonal center.' },
+  harmonicMinor:{ name:'Harmonic Minor',         steps:[2,1,2,2,1,3,1],  desc:'Natural minor with raised 7th. Creates a leading tone. Exotic, classical, metal.' },
+  melodicMinor: { name:'Melodic Minor (Jazz)',   steps:[2,1,2,2,2,2,1],  desc:'Minor with raised 6th and 7th. Jazz fundamental. Each mode is its own world.' },
+  dorianb2:     { name:'Dorian b2 (Phrygian #6)',steps:[1,2,2,2,2,1,2], desc:'Mode 2 of melodic minor. Spanish meets jazz.' },
+  lydianAug:    { name:'Lydian Augmented',       steps:[2,2,2,2,1,2,1],  desc:'Mode 3 of melodic minor. Augmented chord + lydian color.' },
+  lydianDom:    { name:'Lydian Dominant (Overtone)',steps:[2,2,2,1,2,1,2],desc:'Mode 4 of melodic minor. Dominant 7th with #11. Rich, bluesy-jazz.' },
+  mixb6:        { name:'Mixolydian b6 (Hindu)',  steps:[2,2,1,2,1,2,2],  desc:'Mode 5 of melodic minor. Dominant with a dark b6.' },
+  locrianN2:    { name:'Locrian #2 (Half-Dim)',  steps:[2,1,2,1,2,2,2],  desc:'Mode 6 of melodic minor. Best scale for half-diminished chords.' },
+  altered:      { name:'Altered (Super Locrian)',steps:[1,2,1,2,2,2,2],  desc:'Mode 7 of melodic minor. All alterations: b9, #9, b5/#11, b13. Jazz dominant.' },
+  wholeTone:    { name:'Whole Tone',             steps:[2,2,2,2,2,2],    desc:'6-note symmetric scale. Augmented color, dreamy/ambiguous, Debussy.' },
+  dimHW:        { name:'Diminished (Half-Whole)',steps:[1,2,1,2,1,2,1,2],desc:'8-note symmetric. Dominant 7th with b9, #9, #11, 13. Rich jazz dominant.' },
+  dimWH:        { name:'Diminished (Whole-Half)',steps:[2,1,2,1,2,1,2,1],desc:'8-note symmetric. Natural for fully-diminished 7th chords.' },
+  pentatonicMaj:{ name:'Pentatonic Major',       steps:[2,2,3,2,3],       desc:'5-note. Safe, universally melodic. Works over almost anything.' },
+  pentatonicMin:{ name:'Pentatonic Minor',       steps:[3,2,2,3,2],       desc:'5-note minor. Blues/rock backbone. Always works.' },
+  blues:        { name:'Blues',                  steps:[3,2,1,1,3,2],     desc:'Pentatonic minor + b5 blue note. Essential for blues, rock, soul.' },
+  bebopMaj:     { name:'Bebop Major',            steps:[2,2,1,2,1,1,2,1], desc:'Major scale + chromatic between 5th and 6th. Smooth jazz lines.' },
+  bebopDom:     { name:'Bebop Dominant',         steps:[2,2,1,2,2,1,1,1], desc:'Mixolydian + chromatic between b7 and root. Essential bebop.' },
+};
+
+const MODE_CHORD_QUALITIES = {
+  major:        ['maj','min','min','maj','dom7','min','hdim7'],
+  minor:        ['min','hdim7','maj','min','min','maj','dom7'],
+  harmonicMinor:['min','hdim7','augmaj7','min','dom7','maj','dim7'],
+  melodicMinor: ['minmaj7','min7','augmaj7','dom7','dom7','hdim7','hdim7'],
+  dorian:       ['min','min','maj','dom7','min','hdim7','maj'],
+  phrygian:     ['min','maj','dom7','min','hdim7','maj','min'],
+  lydian:       ['maj','dom7','min','hdim7','maj','min','min'],
+  mixolydian:   ['dom7','min','hdim7','maj','min','min','maj'],
+  locrian:      ['hdim7','maj','min','min','maj','dom7','min'],
+};
+
+const ROMAN = ['I','II','III','IV','V','VI','VII'];
+const ROMAN_LOWER = ['i','ii','iii','iv','v','vi','vii'];
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function noteIndex(name) {
+  name = name.split('/')[0];
+  const idx = CHROMATIC.indexOf(name);
+  if (idx >= 0) return idx;
+  // try enharmonic
+  const enh = ENHARMONIC[name];
+  return enh ? CHROMATIC.indexOf(enh) : -1;
+}
+
+function transposeTo(root, semitones) {
+  const idx = noteIndex(root);
+  if (idx < 0) return '?';
+  return CHROMATIC[(idx + semitones + 120) % 12];
+}
+
+function buildChordNotes(root, type) {
+  const formula = CHORD_FORMULAS[type];
+  if (!formula) return [];
+  root = root.split('/')[0];
+  return formula.intervals.map(iv => transposeTo(root, INTERVALS[iv]));
+}
+
+function buildScaleNotes(root, scaleName) {
+  root = root.split('/')[0];
+  const formula = SCALE_FORMULAS[scaleName];
+  if (!formula) return [];
+  const notes = [root];
+  let idx = noteIndex(root);
+  for (const step of formula.steps.slice(0,-1)) {
+    idx = (idx + step) % 12;
+    notes.push(CHROMATIC[idx]);
+  }
+  return notes;
+}
+
+function chordSymbol(root, type) {
+  root = root.split('/')[0];
+  return root + CHORD_FORMULAS[type].symbol;
+}
+
+function degreeLabel(i, quality) {
+  const isMajorQuality = ['maj','maj7','dom7','aug','augmaj7'].includes(quality);
+  return (isMajorQuality ? ROMAN[i] : ROMAN_LOWER[i]);
+}
+
+function noteBadge(note, role) {
+  const classes = { 'Root':'root','3rd':'third','b3rd':'third','5th':'fifth','b5th':'fifth','#5th':'fifth','7th':'seventh','b7th':'seventh','bb7th':'seventh' };
+  const cls = classes[role] || 'extra';
+  return `<span class="note-badge ${cls}">${note}</span>`;
+}
+
+// ─── Tab switching ────────────────────────────────────────────────────────────
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ─── KEY EXPLORER ─────────────────────────────────────────────────────────────
+function buildKey() {
+  const root = document.getElementById('key-root').value;
+  const mode = document.getElementById('key-mode').value;
+  const qualities = MODE_CHORD_QUALITIES[mode];
+  if (!qualities) return;
+
+  const scaleSteps = SCALE_FORMULAS[mode]?.steps || SCALE_FORMULAS['major'].steps;
+  const scaleNotes = buildScaleNotes(root, mode);
+
+  let html = `<div style="margin-bottom:12px">
+    <h3>Scale Notes</h3>
+    <div class="scale-row">`;
+  scaleNotes.forEach((n,i) => html += `<div class="scale-note ${i===0?'root':''}">${n}</div>`);
+  html += `</div></div><h3>Diatonic Chords</h3><div class="chord-grid">`;
+
+  qualities.forEach((q, i) => {
+    const chordRoot = scaleNotes[i];
+    const sym = chordSymbol(chordRoot, q);
+    const roman = ['maj','dom7','augmaj7','aug','augmaj7'].some(x=>q.includes(x) && !q.includes('min')) ? ROMAN[i] : ROMAN_LOWER[i];
+    const qualLabel = CHORD_FORMULAS[q].symbol || 'maj';
+    const extraClass = q.includes('dim') ? 'dim' : q.includes('maj7') ? 'maj7' : q.includes('dom7') || q==='dom7' ? 'dom7' : '';
+    html += `<div class="chord-pill ${extraClass}" onclick="showChordDetail('${chordRoot}','${q}','${root}','${mode}',${i})">
+      <div class="roman">${roman}</div>
+      <div class="name">${sym}</div>
+      <div class="quality">${CHORD_FORMULAS[q].name}</div>
+    </div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('key-output').innerHTML = html;
+  document.getElementById('chord-detail-card').style.display = 'none';
+}
+
+function showChordDetail(chordRoot, type, keyRoot, mode, degree) {
+  const formula = CHORD_FORMULAS[type];
+  const notes = buildChordNotes(chordRoot, type);
+  const card = document.getElementById('chord-detail-card');
+  const title = document.getElementById('chord-detail-title');
+  const body = document.getElementById('chord-detail-body');
+
+  title.textContent = chordSymbol(chordRoot, type) + ' — ' + formula.name;
+  let html = `<div class="notes-display">`;
+  notes.forEach((n,i) => html += noteBadge(n, formula.degrees[i]));
+  html += `</div>`;
+
+  // Function in key
+  const functions = { 0:'Tonic (home, rest, resolution)', 1:'Supertonic (mild tension)', 2:'Mediant (bridge, color)', 3:'Subdominant (departure, pre-dominant)', 4:'Dominant (tension, wants to resolve to I)', 5:'Submediant (relative, emotional)', 6:'Leading tone chord (extreme tension)' };
+  html += `<div class="detail-box" style="margin-top:12px">
+    <strong>Function in ${keyRoot} ${mode}:</strong> ${functions[degree] || ''}
+    <br><br>
+    <strong>Goes well with:</strong> `;
+
+  // Voice leading suggestions
+  const nexts = suggestNext(degree, mode);
+  html += nexts.map(n => {
+    const scaleNotes = buildScaleNotes(keyRoot, mode);
+    const nextRoot = scaleNotes[n];
+    const nextQ = MODE_CHORD_QUALITIES[mode][n];
+    return `<span class="tag">${chordSymbol(nextRoot, nextQ)}</span>`;
+  }).join(' ');
+
+  html += `</div>`;
+  body.innerHTML = html;
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+function suggestNext(degree, mode) {
+  const suggestions = {
+    major: { 0:[3,4,5,1], 1:[4,0], 2:[5,3], 3:[4,1,5], 4:[0,5], 5:[1,4,2], 6:[0] },
+    minor: { 0:[3,4,5,1], 1:[4,0], 2:[5,3], 3:[4,1,5], 4:[0,5], 5:[1,4,2], 6:[0] },
+    dorian: { 0:[3,4,5,1], 1:[4,0], 2:[5,3], 3:[4,1,5], 4:[0,5], 5:[1,4,2], 6:[0] },
+    mixolydian: { 0:[3,4,5,1], 1:[4,0], 2:[5,3], 3:[4,1,5], 4:[0,5], 5:[1,4,2], 6:[0] },
+  };
+  const map = suggestions[mode] || suggestions.major;
+  return map[degree] || [0];
+}
+
+// ─── CHORD BUILDER ────────────────────────────────────────────────────────────
+function buildChord() {
+  const root = document.getElementById('b-root').value;
+  const type = document.getElementById('b-type').value;
+  const formula = CHORD_FORMULAS[type];
+  const notes = buildChordNotes(root, type);
+
+  let html = `<h3 style="margin-top:8px">${chordSymbol(root, type)} — ${formula.name}</h3>
+    <div class="notes-display" style="margin-top:10px">`;
+  notes.forEach((n,i) => html += noteBadge(n, formula.degrees[i]));
+  html += `</div>
+    <div class="detail-box" style="margin-top:14px">
+      <strong>Intervals:</strong> ${formula.intervals.join(' — ')}
+      <br><strong>Degrees:</strong> ${formula.degrees.join(' — ')}
+    </div>`;
+
+  // Suggest scales
+  html += `<div style="margin-top:14px"><h3>Scales to use over ${chordSymbol(root, type)}</h3>`;
+  const scales = getScalesForChord(type);
+  scales.forEach(s => {
+    const scNotes = buildScaleNotes(root, s.scale);
+    html += `<div style="margin:8px 0">
+      <div style="font-weight:600;font-size:0.92rem;color:var(--accent3)">${SCALE_FORMULAS[s.scale]?.name || s.scale} <span class="tag mood-${s.mood}">${s.mood}</span></div>
+      <div class="notes-display" style="margin-top:6px">`;
+    scNotes.forEach(n => html += `<span class="note-badge extra">${n}</span>`);
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+
+  document.getElementById('builder-output').innerHTML = html;
+}
+
+// ─── INVERSIONS ───────────────────────────────────────────────────────────────
+function buildInversions() {
+  const root = document.getElementById('inv-root').value;
+  const type = document.getElementById('inv-type').value;
+  const formula = CHORD_FORMULAS[type];
+  const notes = buildChordNotes(root, type);
+
+  const inversionNames = ['Root Position','1st Inversion','2nd Inversion','3rd Inversion','4th Inversion'];
+  const inversionDesc = [
+    'Root in bass. Strongest, most grounded sound. Stable.',
+    '3rd in bass. Lighter, less definitive. Common in baroque counterpoint. Creates smooth step-wise bass lines.',
+    '5th in bass. Unstable — creates forward motion. Common as a passing chord (e.g., I - I6/4 - V resolves beautifully).',
+    '7th in bass (7th chords only). Very smooth. Often used as a passing chord or pedal tone. Creates a descending bass line when followed by root position.',
+    '9th in bass (extended chords). Unusual voicing, creates floating quality.'
+  ];
+
+  let html = `<div class="inversion-grid">`;
+  notes.forEach((bassNote, invNum) => {
+    if (invNum > 3) return;
+    const rotated = [...notes.slice(invNum), ...notes.slice(0, invNum)];
+    const slashName = invNum === 0 ? chordSymbol(root, type) : `${chordSymbol(root, type)}/${bassNote}`;
+    html += `<div class="inversion-card">
+      <h4>${inversionNames[invNum]}</h4>
+      <div class="bass">Bass note: <strong style="color:var(--text)">${bassNote}</strong> &nbsp;·&nbsp; <span style="color:var(--accent4)">${slashName}</span></div>
+      <div class="voicing">${rotated.join(' – ')}</div>
+      <div class="detail-box" style="margin-top:8px;font-size:0.78rem;padding:8px 12px">${inversionDesc[invNum]}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  document.getElementById('inversions-output').innerHTML = html;
+}
+
+// ─── SUPERIMPOSED / POLYCHORDS ─────────────────────────────────────────────────
+function buildPoly() {
+  const bassRoot = document.getElementById('poly-root').value;
+  const bassType = document.getElementById('poly-bass-type').value;
+  const upperRoot = document.getElementById('poly-upper-root').value;
+  const upperType = document.getElementById('poly-upper-type').value;
+
+  const bassNotes = buildChordNotes(bassRoot, bassType);
+  const upperNotes = buildChordNotes(upperRoot, upperType);
+  const allNotes = [...new Set([...bassNotes, ...upperNotes])];
+
+  // Try to name the resulting chord
+  const resultName = identifyChord(allNotes, bassRoot);
+
+  let html = `<div class="poly-card">
+    <h4>${chordSymbol(upperRoot, upperType)} / ${chordSymbol(bassRoot, bassType)}</h4>
+    <div class="desc">Upper structure over bass chord</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <div>
+        <div class="tag" style="margin-bottom:6px">Bass</div>
+        <div class="notes-display">`;
+  bassNotes.forEach(n => html += `<span class="note-badge">${n}</span>`);
+  html += `</div></div><div>
+        <div class="tag" style="margin-bottom:6px">Upper</div>
+        <div class="notes-display">`;
+  upperNotes.forEach(n => html += `<span class="note-badge extra">${n}</span>`);
+  html += `</div></div></div>
+    <div style="margin-top:12px">
+      <div class="tag">All notes combined</div>
+      <div class="notes-display" style="margin-top:6px">`;
+  allNotes.forEach(n => html += `<span class="note-badge ${bassNotes.includes(n) ? '' : 'extra'}">${n}</span>`);
+  html += `</div></div>`;
+  if (resultName) html += `<div class="detail-box" style="margin-top:10px"><strong>Possible name:</strong> ${resultName}</div>`;
+  html += `</div>`;
+
+  document.getElementById('poly-output').innerHTML = html;
+}
+
+function identifyChord(notes, bassRoot) {
+  // Simple heuristic naming
+  if (notes.length >= 4) {
+    return `Complex ${bassRoot}-rooted chord with ${notes.length} notes`;
+  }
+  return null;
+}
+
+function buildUST() {
+  const root = document.getElementById('ust-root').value;
+  const dom7Notes = buildChordNotes(root, 'dom7');
+
+  // Upper structure triads over dominant
+  const ust = [
+    { upper: transposeTo(root, 2), type: 'maj', tension: 'b9,#9,#11', mood: 'tense', description: 'II major triad. Adds b9 (tension), #9, and #11 (tritone sub color). Very complex.' },
+    { upper: transposeTo(root, 2), type: 'min', tension: '9,11', mood: 'cool', description: 'II minor triad. Adds 9th and 11th. Smooth, lyrical.' },
+    { upper: transposeTo(root, 4), type: 'maj', tension: '#9,b13', mood: 'dark', description: 'III major triad. Adds #9 and b13. Dark, Spanish, flamenco feel.' },
+    { upper: transposeTo(root, 6), type: 'maj', tension: '#11,13', mood: 'warm', description: 'bV major triad. Adds #11 and 13. Lydian dominant — bright and sophisticated.' },
+    { upper: transposeTo(root, 9), type: 'maj', tension: '13,9', mood: 'warm', description: 'VI major triad. Adds 13th and 9th. Bright, jazz standard staple.' },
+    { upper: transposeTo(root, 9), type: 'min', tension: '13,b9', mood: 'tense', description: 'VI minor triad. Adds b9 (tension) and 13th. Dark altered dominant.' },
+    { upper: transposeTo(root, 11), type: 'maj', tension: 'b9,b13', mood: 'tense', description: 'VII major triad. Maximum tension — b9 and b13. Full altered sound.' },
+    { upper: transposeTo(root, 1), type: 'maj', tension: 'b9,b5', mood: 'dark', description: 'bII major triad. Tritone substitution upper structure. Very dense.' },
+  ];
+
+  let html = `<div class="poly-section">`;
+  html += `<div style="margin-bottom:10px"><h3>Bass: ${root}7</h3><div class="notes-display">`;
+  dom7Notes.forEach(n => html += `<span class="note-badge">${n}</span>`);
+  html += `</div></div>`;
+
+  ust.forEach(u => {
+    const upperNotes = buildChordNotes(u.upper, u.type);
+    html += `<div class="poly-card">
+      <h4>${chordSymbol(u.upper, u.type)} / ${root}7 <span class="tag mood-${u.mood}">${u.mood}</span></h4>
+      <div class="desc">${u.description}</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <div><div class="tag" style="margin-bottom:5px">Tensions added</div>
+          <div>${u.tension.split(',').map(t => `<span class="tag mood-${u.mood}">${t}</span>`).join(' ')}</div></div>
+        <div><div class="tag" style="margin-bottom:5px">Upper notes</div>
+          <div class="notes-display">${upperNotes.map(n => `<span class="note-badge extra">${n}</span>`).join('')}</div></div>
+      </div>
+    </div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('ust-output').innerHTML = html;
+}
+
+// ─── SCALES ───────────────────────────────────────────────────────────────────
+function getScalesForChord(type) {
+  const map = {
+    maj:        [
+      {scale:'major', mood:'warm'}, {scale:'lydian', mood:'cool'}, {scale:'pentatonicMaj', mood:'warm'}, {scale:'bebopMaj', mood:'warm'}
+    ],
+    min:        [
+      {scale:'minor', mood:'dark'}, {scale:'dorian', mood:'cool'}, {scale:'phrygian', mood:'dark'}, {scale:'pentatonicMin', mood:'dark'}, {scale:'blues', mood:'dark'}
+    ],
+    dom7:       [
+      {scale:'mixolydian', mood:'warm'}, {scale:'dimHW', mood:'tense'}, {scale:'wholeTone', mood:'cool'}, {scale:'pentatonicMaj', mood:'warm'}, {scale:'blues', mood:'dark'}, {scale:'bebopDom', mood:'warm'}
+    ],
+    maj7:       [
+      {scale:'major', mood:'warm'}, {scale:'lydian', mood:'cool'}, {scale:'pentatonicMaj', mood:'warm'}, {scale:'bebopMaj', mood:'warm'}
+    ],
+    min7:       [
+      {scale:'dorian', mood:'cool'}, {scale:'minor', mood:'dark'}, {scale:'phrygian', mood:'dark'}, {scale:'pentatonicMin', mood:'dark'}
+    ],
+    dim7:       [
+      {scale:'dimWH', mood:'tense'}, {scale:'dimHW', mood:'tense'}
+    ],
+    hdim7:      [
+      {scale:'locrianN2', mood:'dark'}, {scale:'locrian', mood:'dark'}
+    ],
+    aug:        [
+      {scale:'wholeTone', mood:'cool'}, {scale:'lydianAug', mood:'cool'}
+    ],
+    minmaj7:    [
+      {scale:'melodicMinor', mood:'cool'}, {scale:'harmonicMinor', mood:'dark'}
+    ],
+    dom7s11:    [
+      {scale:'lydianDom', mood:'cool'}, {scale:'wholeTone', mood:'cool'}
+    ],
+    dom7b9:     [
+      {scale:'dimHW', mood:'tense'}, {scale:'harmonicMinor', mood:'dark'}, {scale:'phrygian', mood:'dark'}
+    ],
+    dom7alt:    [
+      {scale:'altered', mood:'tense'}, {scale:'dimHW', mood:'tense'}
+    ],
+    sus4:       [
+      {scale:'mixolydian', mood:'warm'}, {scale:'dorian', mood:'cool'}, {scale:'pentatonicMaj', mood:'warm'}
+    ],
+  };
+  return map[type] || [{scale:'major', mood:'warm'}];
+}
+
+function buildScales() {
+  const root = document.getElementById('sc-root').value;
+  const type = document.getElementById('sc-type').value;
+  const formula = CHORD_FORMULAS[type];
+  const chordNotes = buildChordNotes(root, type);
+  const scales = getScalesForChord(type);
+
+  let html = `<div style="margin-bottom:12px">
+    <h3>Over ${chordSymbol(root, type)} — ${formula.name}</h3>
+    <div class="notes-display">`;
+  chordNotes.forEach((n,i) => html += noteBadge(n, formula.degrees[i]));
+  html += `</div></div>`;
+
+  scales.forEach(s => {
+    const sf = SCALE_FORMULAS[s.scale];
+    if (!sf) return;
+    const scNotes = buildScaleNotes(root, s.scale);
+    html += `<div class="card" style="margin-bottom:12px;padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-weight:700;font-size:1rem;color:var(--accent3)">${sf.name}</div>
+        <span class="tag mood-${s.mood}">${s.mood}</span>
+      </div>
+      <div class="scale-row">`;
+    scNotes.forEach((n,i) => {
+      const isChordTone = chordNotes.includes(n);
+      html += `<div class="scale-note ${i===0?'root':''} ${isChordTone&&i>0?'characteristic':''}" title="${isChordTone?'chord tone':'tension'}">${n}</div>`;
+    });
+    html += `</div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-top:8px">${sf.desc}</div>
+    </div>`;
+  });
+
+  document.getElementById('scales-output').innerHTML = html;
+}
+
+function browseScale() {
+  const root = document.getElementById('sb-root').value;
+  const scaleName = document.getElementById('sb-scale').value;
+  const sf = SCALE_FORMULAS[scaleName];
+  if (!sf) return;
+  const notes = buildScaleNotes(root, scaleName);
+
+  let html = `<div>
+    <h3 style="margin-bottom:10px">${root} ${sf.name}</h3>
+    <div class="scale-row">`;
+  notes.forEach((n,i) => html += `<div class="scale-note ${i===0?'root':''}">${n}</div>`);
+  html += `</div>
+    <div class="detail-box" style="margin-top:14px">${sf.desc}</div>`;
+
+  // Show intervals
+  html += `<div style="margin-top:12px"><h3>Intervals from root</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`;
+  const intervalNames = ['1','b2','2','b3','3','4','#4/b5','5','b6','6','b7','7'];
+  let sum = 0;
+  notes.forEach((n,i) => {
+    if (i > 0) sum += sf.steps[i-1];
+    html += `<div class="scale-note ${i===0?'root':''}" style="width:auto;padding:0 10px;font-size:0.78rem;flex-direction:column;height:52px">
+      <span style="font-size:0.7rem;color:var(--muted)">${intervalNames[sum%12]}</span>
+      <span style="font-weight:700">${n}</span>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // Suggest chords from this scale
+  if (MODE_CHORD_QUALITIES[scaleName]) {
+    html += `<div style="margin-top:14px"><h3>Diatonic chords</h3><div class="chord-grid">`;
+    MODE_CHORD_QUALITIES[scaleName].forEach((q, i) => {
+      html += `<div class="chord-pill">
+        <div class="roman">${ROMAN[i]}</div>
+        <div class="name">${chordSymbol(notes[i], q)}</div>
+        <div class="quality">${CHORD_FORMULAS[q].name}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  html += `</div>`;
+  document.getElementById('scale-browser-output').innerHTML = html;
+}
+
+// ─── PROGRESSIONS ─────────────────────────────────────────────────────────────
+const PROGRESSIONS = {
+  major: [
+    { name: 'I – V – vi – IV', degrees:[0,4,5,3], desc:'Pop/rock backbone. Works in virtually every genre.' },
+    { name: 'I – IV – V – I', degrees:[0,3,4,0], desc:'Blues/classical cadence. The most resolved ending.' },
+    { name: 'ii – V – I', degrees:[1,4,0], desc:'Jazz fundamental. The most common progression in jazz.' },
+    { name: 'I – vi – IV – V', degrees:[0,5,3,4], desc:'50s progression. Doo-wop, rock and roll, nostalgic.' },
+    { name: 'I – vi – ii – V', degrees:[0,5,1,4], desc:'Rhythm changes intro. Jazz standard framework.' },
+    { name: 'IV – I – V – vi', degrees:[3,0,4,5], desc:'Axis progression. Emotional, bittersweet.' },
+    { name: 'I – V – IV – IV', degrees:[0,4,3,3], desc:'Mixolydian-leaning rock. Open, anthemic.' },
+    { name: 'iii – vi – ii – V – I', degrees:[2,5,1,4,0], desc:'Long jazz turnaround. Smooth voice leading throughout.' },
+    { name: 'I – IV – I – V', degrees:[0,3,0,4], desc:'12-bar blues condensed. Country, rock.' },
+    { name: 'vi – IV – I – V', degrees:[5,3,0,4], desc:'Minor feel in a major key. Emotionally complex.' },
+  ],
+  minor: [
+    { name: 'i – VII – VI – VII', degrees:[0,6,5,6], desc:'Aeolian rock progression. Powerful, dark.' },
+    { name: 'i – iv – VII – III', degrees:[0,3,6,2], desc:'Classic minor loop. Melancholic.' },
+    { name: 'i – VI – III – VII', degrees:[0,5,2,6], desc:'Epic/cinematic. Used in film scores constantly.' },
+    { name: 'ii°– V – i', degrees:[1,4,0], desc:'Jazz minor cadence. Tension resolves to minor tonic.' },
+    { name: 'i – iv – v – i', degrees:[0,3,4,0], desc:'Classical minor. Resolves strongly to tonic.' },
+    { name: 'i – VII – VI – V', degrees:[0,6,5,4], desc:'Andalusian cadence. Spanish/flamenco/metal.' },
+    { name: 'i – VI – VII – i', degrees:[0,5,6,0], desc:'Modern pop minor. Circular, hypnotic.' },
+  ],
+  dorian: [
+    { name: 'i – IV – i – IV', degrees:[0,3,0,3], desc:'Dorian vamp. Funky, blues-influenced. (e.g., Scarborough Fair)' },
+    { name: 'i – II – i – II', degrees:[0,1,0,1], desc:'Spanish/Dorian mood with the raised 6th color.' },
+    { name: 'i – IV – VII – IV', degrees:[0,3,6,3], desc:'Classic Dorian loop. Smooth minor with major IV.' },
+  ],
+  mixolydian: [
+    { name: 'I – VII – IV – I', degrees:[0,6,3,0], desc:'Rock anthem. bVII gives the Mixolydian identity.' },
+    { name: 'I – IV – VII – I', degrees:[0,3,6,0], desc:'Mixolydian riff. Blues-rock staple.' },
+    { name: 'I – VII – I – VII', degrees:[0,6,0,6], desc:'Two-chord Mixolydian vamp. Modal, open.' },
+  ],
+};
+
+function buildProgressions() {
+  const root = document.getElementById('prog-root').value;
+  const mode = document.getElementById('prog-mode').value;
+  const scaleNotes = buildScaleNotes(root, mode);
+  const qualities = MODE_CHORD_QUALITIES[mode];
+  const progs = PROGRESSIONS[mode] || PROGRESSIONS.major;
+
+  let html = '';
+  progs.forEach(prog => {
+    html += `<div class="card" style="margin-bottom:12px;padding:14px">
+      <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px">${prog.name}</div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px">${prog.desc}</div>
+      <div class="prog-row">`;
+    prog.degrees.forEach((d, i) => {
+      const chordRoot = scaleNotes[d];
+      const q = qualities[d];
+      html += `<div class="prog-pill">${chordSymbol(chordRoot, q)}</div>`;
+      if (i < prog.degrees.length - 1) html += `<div class="prog-arrow">→</div>`;
+    });
+    html += `</div></div>`;
+  });
+
+  document.getElementById('prog-output').innerHTML = html;
+}
+
+// ─── WORLD SCALES ─────────────────────────────────────────────────────────────
+
+const WORLD_SCALES = [
+  // ETHIOPIA
+  { region:'ethiopia', country:'Ethiopia', name:'Tizita Major', semitones:[0,4,6,7,11], desc:'Associated with longing and nostalgia. Used in traditional Azmari music and modern Ethiopian jazz. The raised 4th and major 7th give it a yearning quality.' },
+  { region:'ethiopia', country:'Ethiopia', name:'Tizita Minor', semitones:[0,3,5,7,10], desc:'The minor variant of Tizita. Melancholic, deeply introspective. Common in laments and love songs.' },
+  { region:'ethiopia', country:'Ethiopia', name:'Bati Major', semitones:[0,2,4,7,9], desc:'Bright and energetic. Similar to the Japanese Yo scale. Used in festive and uplifting Ethiopian songs.' },
+  { region:'ethiopia', country:'Ethiopia', name:'Bati Minor', semitones:[0,2,3,7,8], desc:'Dark, intense version of Bati. Evokes sorrow. A cornerstone of Ethiopian Kiñit music.' },
+  { region:'ethiopia', country:'Ethiopia', name:'Ambassel', semitones:[0,3,5,7,10], desc:'The scale of the Ambassel region. Close to minor pentatonic. Often used for spiritual and ceremonial music.' },
+  { region:'ethiopia', country:'Ethiopia', name:'Anchihoye', semitones:[0,1,5,7,8], desc:'Very distinctive — the b2 gives a tense, exotic quality. Used in traditional Ethiopian highland music.' },
+
+  // JAPAN
+  { region:'japan', country:'Japan', name:'Hirajoshi', semitones:[0,2,3,7,8], desc:'Classical koto scale. Minor 3rd with a flat 6th creates a haunting, suspended quality. Iconic in Japanese traditional music.' },
+  { region:'japan', country:'Japan', name:'In Scale', semitones:[0,1,5,7,8], desc:'Dark and mysterious. The half-step opening gives it a very distinctive Japanese character. Used in shamisen music.' },
+  { region:'japan', country:'Japan', name:'Yo Scale', semitones:[0,2,5,7,10], desc:'Folk/popular music scale. More accessible than In scale. Used in folk songs (min\'yō) and children\'s music.' },
+  { region:'japan', country:'Japan', name:'Iwato', semitones:[0,1,5,6,10], desc:'Named after a Shinto cave. Extremely dark and mysterious. Based on Locrian. Used in Noh theatre and meditation music.' },
+  { region:'japan', country:'Japan', name:'Kumoi', semitones:[0,2,3,7,9], desc:'Bright, with a distinctive major 6th. Used in classical Japanese court music (Gagaku).' },
+  { region:'japan', country:'Japan', name:'Ritsu', semitones:[0,2,5,7,9], desc:'Ancient pentatonic used in Gagaku court music. Similar to a major pentatonic starting on the 4th degree.' },
+
+  // INDIA
+  { region:'india', country:'India', name:'Bhairav (Raga)', semitones:[0,1,4,5,7,8,11], desc:'Morning raga. Phrygian with a major 3rd and natural 7th. Serene, devotional, profound. Double harmonic scale.' },
+  { region:'india', country:'India', name:'Yaman (Kalyan Thaat)', semitones:[0,2,4,6,7,9,11], desc:'Evening raga. Major scale with #4 (Lydian). Romantic, yearning. One of the most important ragas.' },
+  { region:'india', country:'India', name:'Kafi (Dorian-like)', semitones:[0,2,3,5,7,9,10], desc:'Dorian mode. Used in Holi songs. Playful and folk-like in character. Related to blues in feel.' },
+  { region:'india', country:'India', name:'Bhairavi (Phrygian-like)', semitones:[0,1,3,5,7,8,10], desc:'Closing raga — typically the last raga played at concerts. All flat degrees except root/5th. Deeply moving.' },
+  { region:'india', country:'India', name:'Khamaj (Mixolydian-like)', semitones:[0,2,4,5,7,9,10], desc:'Light, romantic raga. Used in thumri and semi-classical music. The flat 7th gives it a relaxed warmth.' },
+  { region:'india', country:'India', name:'Marwa', semitones:[0,1,4,6,7,9,11], desc:'Twilight raga. Very unusual — no perfect 4th, flat 2nd. Creates extreme tension and longing.' },
+  { region:'india', country:'India', name:'Purvi', semitones:[0,1,4,6,7,8,11], desc:'Late afternoon raga. Both #4 and b6. Profound, meditative, creates a unique bittersweet tension.' },
+
+  // ARABIC
+  { region:'arabic', country:'Arabic', name:'Maqam Hijaz', semitones:[0,1,4,5,7,8,10], desc:'The most recognizable Arabic scale. The augmented second (b2→3) is its hallmark. Evokes desert, mystery, drama. Used across the Arab world.' },
+  { region:'arabic', country:'Arabic', name:'Maqam Rast', semitones:[0,2,3,5,7,9,10], desc:'The foundational Arab maqam (analogous to "major" in Western music). Notes 3 and 7 are actually quarter-tones (approximated here as b3 and b7).' },
+  { region:'arabic', country:'Arabic', name:'Maqam Bayati', semitones:[0,1,3,5,7,8,10], desc:'One of the most common maqams. Emotional, expressive, soulful. The starting maqam in most Arabic music education.' },
+  { region:'arabic', country:'Arabic', name:'Maqam Nahawand', semitones:[0,2,3,5,7,8,11], desc:'Arabic harmonic minor. Very close to Western harmonic minor. Expressive cadences, widely used in Egyptian pop.' },
+  { region:'arabic', country:'Arabic', name:'Maqam Kurd', semitones:[0,1,3,5,7,8,10], desc:'Phrygian mode. Dark, dramatic. Used in Egyptian and Levantine music.' },
+  { region:'arabic', country:'Arabic', name:'Maqam Saba', semitones:[0,1,3,4,7,8,10], desc:'Uniquely Arabic — has a diminished 4th (tritone from root to b4). Used to express sadness and grief.' },
+  { region:'arabic', country:'Arabic', name:'Maqam Hijaz Kar', semitones:[0,1,4,5,7,8,11], desc:'Double harmonic scale. Two augmented 2nds. Extremely exotic and dramatic. Used in Egyptian classical music.' },
+
+  // TURKISH
+  { region:'turkish', country:'Turkish / Ottoman', name:'Makam Hicaz', semitones:[0,1,4,5,7,8,10], desc:'Turkish equivalent of Maqam Hijaz. Fundamental to Turkish classical music (Türk Sanat Müziği). Used in Sufi ceremonies.' },
+  { region:'turkish', country:'Turkish / Ottoman', name:'Makam Uşşak', semitones:[0,2,3,5,7,8,10], desc:'One of the oldest Ottoman makams. Expressive and lyrical. Contains a characteristic quarter tone on the 2nd degree (approximated).' },
+  { region:'turkish', country:'Turkish / Ottoman', name:'Makam Nihavend', semitones:[0,2,3,5,7,8,11], desc:'Turkish harmonic minor. Common in 20th century Turkish pop music and classical repertoire.' },
+  { region:'turkish', country:'Turkish / Ottoman', name:'Makam Hüseyni', semitones:[0,2,3,5,7,8,10], desc:'Expressive, melancholic makam. Used in Turkish folk songs and classical compositions. A core makam.' },
+  { region:'turkish', country:'Turkish / Ottoman', name:'Makam Rast', semitones:[0,2,4,5,7,9,10], desc:'Turkish equivalent of Maqam Rast. Near-major with a flat 7th. Balanced and stable.' },
+
+  // HUNGARIAN / GYPSY
+  { region:'hungarian', country:'Hungarian / Gypsy / Romani', name:'Hungarian Minor (Gypsy Minor)', semitones:[0,2,3,6,7,8,11], desc:'Harmonic minor with a raised 4th (#4). Creates two augmented 2nds. Fire, passion, virtuosity. Used by Liszt, Brahms, and Romani musicians.' },
+  { region:'hungarian', country:'Hungarian / Gypsy / Romani', name:'Hungarian Major (Gypsy Major)', semitones:[0,3,4,6,7,9,10], desc:'Major variant of the gypsy scales. The #2 gives it an exotic, celebratory character.' },
+  { region:'hungarian', country:'Hungarian / Gypsy / Romani', name:'Double Harmonic (Byzantine)', semitones:[0,1,4,5,7,8,11], desc:'Two augmented 2nds create maximum exotic tension. Used in Romani music, Greek, Arabic, and Byzantine chant. Sometimes called the "Arabic scale."' },
+
+  // PERSIAN
+  { region:'persian', country:'Persian', name:'Persian Scale', semitones:[0,1,4,5,6,8,11], desc:'Ancient Persian scale. The b5 and b2 give it a unique haunting quality distinct from Arabic or Indian scales. Used in classical Persian dastgah music.' },
+  { region:'persian', country:'Persian', name:'Dastgah Shur', semitones:[0,1,3,5,7,8,10], desc:'One of the 12 Persian dastgahs (modal systems). Expressive, melancholic — the most common in Persian classical music.' },
+  { region:'persian', country:'Persian', name:'Chahargah', semitones:[0,2,4,5,6,8,10], desc:'Energetic and dramatic Persian dastgah. Two augmented 2nds create a distinctive tense character. Used in Persian art music and folk traditions.' },
+
+  // CHINA
+  { region:'china', country:'China', name:'Gong (Major Pentatonic)', semitones:[0,2,4,7,9], desc:'The primary Chinese pentatonic. Bright, open. Associated with spring, celebration, and royalty in Chinese classical theory.' },
+  { region:'china', country:'China', name:'Shang', semitones:[0,2,5,7,9], desc:'Second mode of the Chinese pentatonic system. Clear, balanced. Associated with autumn and metal element.' },
+  { region:'china', country:'China', name:'Jue', semitones:[0,3,5,7,10], desc:'Third Chinese mode. Spring, wood element. The minor 3rd gives it a warmer, more introspective character.' },
+  { region:'china', country:'China', name:'Zhi (Minor Pentatonic)', semitones:[0,2,5,7,10], desc:'Fourth Chinese mode. Summer, fire. Similar to Western pentatonic major starting on 5th. Bright and energetic.' },
+  { region:'china', country:'China', name:'Yu', semitones:[0,3,5,8,10], desc:'Fifth Chinese mode. Winter, water. The most melancholic of the five Chinese pentatonics.' },
+
+  // CELTIC
+  { region:'celtic', country:'Celtic / Irish / Scottish', name:'Celtic Minor (Pentatonic)', semitones:[0,3,5,7,10], desc:'The backbone of Irish and Scottish folk music. Uilleann pipes, fiddle, tin whistle. Open, raw, powerful.' },
+  { region:'celtic', country:'Celtic / Irish / Scottish', name:'Mixolydian (Celtic Major)', semitones:[0,2,4,5,7,9,10], desc:'Very common in Celtic music — the flat 7th is characteristic of many reels and jigs. Less resolved than major.' },
+  { region:'celtic', country:'Celtic / Irish / Scottish', name:'Dorian (Celtic)', semitones:[0,2,3,5,7,9,10], desc:'Used in many Celtic slow airs and laments. The raised 6th keeps it from being too dark.' },
+  { region:'celtic', country:'Celtic / Irish / Scottish', name:'Highland Bagpipe Scale', semitones:[0,2,4,5,7,9,10], desc:'The Great Highland Bagpipe uses a unique 9-note scale (approximated here). Close to Mixolydian. The pipes are always in A.' },
+
+  // INDONESIA / GAMELAN
+  { region:'indonesia', country:'Indonesia / Gamelan', name:'Pélog (7-tone)', semitones:[0,1,3,6,7,8,10], desc:'One of the two main Javanese/Balinese gamelan tuning systems. Inharmonic, rich, otherworldly. Approximation — true pélog uses non-equal temperament.' },
+  { region:'indonesia', country:'Indonesia / Gamelan', name:'Sléndro (5-tone)', semitones:[0,2,5,7,10], desc:'Five-tone gamelan system. Nearly equal-tempered pentatonic. Bright, meditative, cyclical. Forms the basis of much gamelan music.' },
+  { region:'indonesia', country:'Indonesia / Gamelan', name:'Balinese (Pelog Selisir)', semitones:[0,1,3,7,8], desc:'A subset of pélog used in Balinese gamelan. Very distinctive — the half-step openings and wide leap create a hypnotic, ritualistic feel.' },
+
+  // SPANISH / FLAMENCO
+  { region:'spanish', country:'Spanish / Flamenco', name:'Phrygian Dominant (Flamenco)', semitones:[0,1,4,5,7,8,10], desc:'The signature flamenco scale. The augmented 2nd between b2 and 3 is the sound of Andalucía. Used in all palos of flamenco.' },
+  { region:'spanish', country:'Spanish / Flamenco', name:'Andalusian Scale', semitones:[0,2,3,5,7,8,10], desc:'Natural minor descending from IV. The Andalusian cadence (i–VII–VI–V) uses this. Foundation of Spanish folk music.' },
+
+  // BALKAN
+  { region:'balkan', country:'Balkan', name:'Balkan Minor', semitones:[0,2,3,6,7,8,10], desc:'Harmonic minor with a raised 4th — similar to gypsy minor. Used in Bulgarian, Serbian, and Greek folk music. Intense and passionate.' },
+  { region:'balkan', country:'Balkan', name:'Romanian Minor', semitones:[0,2,3,6,7,9,10], desc:'Dorian with a raised 4th. Distinct Romanian folk character. Used in doina (lament) and dance music.' },
+  { region:'balkan', country:'Balkan', name:'Bulgarian 7-tone', semitones:[0,1,4,5,7,8,11], desc:'Double harmonic / Byzantine variant. Used in Bulgarian folk music with its characteristic asymmetric time signatures.' },
+
+  // AMERICAN BLUES
+  { region:'blues-american', country:'American Blues', name:'Minor Blues', semitones:[0,3,5,6,7,10], desc:'The most used blues scale. The b5 "blue note" between 4th and 5th is everything. Foundation of blues, rock, jazz, and soul.' },
+  { region:'blues-american', country:'American Blues', name:'Major Blues', semitones:[0,2,3,4,7,9], desc:'The b3 "blue note" gives major blues its push-pull tension. Used in country blues, swing, and boogie-woogie.' },
+  { region:'blues-american', country:'American Blues', name:'Composite Blues', semitones:[0,2,3,4,5,6,7,9,10], desc:'Major and minor blues combined. All the blue notes together. Full palette used by advanced blues improvisers.' },
+];
+
+function buildScaleFromSemitones(root, semitones) {
+  root = root.split('/')[0];
+  const idx = noteIndex(root);
+  return semitones.map(s => CHROMATIC[(idx + s) % 12]);
+}
+
+function buildWorldScales() {
+  const root = document.getElementById('world-root').value;
+  const region = document.getElementById('world-region').value;
+
+  const filtered = region === 'all' ? WORLD_SCALES : WORLD_SCALES.filter(s => s.region === region);
+
+  if (filtered.length === 0) {
+    document.getElementById('world-output').innerHTML = '<div class="empty-state"><div class="icon">🌍</div><p>No scales found for this region.</p></div>';
+    return;
+  }
+
+  // Group by country
+  const grouped = {};
+  filtered.forEach(s => {
+    if (!grouped[s.country]) grouped[s.country] = [];
+    grouped[s.country].push(s);
+  });
+
+  let html = '';
+  for (const [country, scales] of Object.entries(grouped)) {
+    html += `<details open><summary>${country} <span style="color:var(--muted);font-size:0.8rem">(${scales.length} scales)</span></summary><div>`;
+    scales.forEach(s => {
+      const notes = buildScaleFromSemitones(root, s.semitones);
+      html += `<div class="card" style="margin-bottom:12px;padding:14px">
+        <div style="font-weight:700;font-size:1rem;color:var(--accent3);margin-bottom:6px">${root} ${s.name}</div>
+        <div class="scale-row" style="margin-bottom:8px">`;
+      notes.forEach((n,i) => html += `<div class="scale-note ${i===0?'root':''}">${n}</div>`);
+      html += `</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px">
+          <strong style="color:var(--text)">Semitone intervals:</strong> ${s.semitones.map((v,i) => i===0 ? 0 : v - s.semitones[i-1]).join(' – ')}
+          &nbsp;·&nbsp; <strong style="color:var(--text)">${notes.length}-note scale</strong>
+        </div>
+        <div class="detail-box">${s.desc}</div>
+      </div>`;
+    });
+    html += `</div></details>`;
+  }
+
+  document.getElementById('world-output').innerHTML = html;
+}
+
+// ─── TIME SIGNATURES ─────────────────────────────────────────────────────────
+
+const TIME_SIGNATURES = [
+  // SIMPLE
+  { cat:'simple', sig:'2/4', name:'Simple Duple', beats:2, subdivision:2,
+    feel:'Two strong beats per measure. March-like, decisive, symmetrical.',
+    genres:['March','Polka','Ragtime (cut-time)','Cancan'],
+    examples:['"Stars and Stripes Forever" (Sousa)','Traditional marches','Polkas'],
+    pattern:'STRONG – weak | STRONG – weak',
+    tips:'Write melodies in two-bar phrases. The downbeat and beat 2 share importance. Often used in cut-time (₵) at double tempo.' },
+  { cat:'simple', sig:'3/4', name:'Simple Triple (Waltz)', beats:3, subdivision:2,
+    feel:'Three beats with a strong downbeat. Lilting, circular, dance-like.',
+    genres:['Waltz','Mazurka','Minuet','Country ballad','Chopin'],
+    examples:['"My Favorite Things" (Coltrane)','Chopin Waltzes','"Take It to the Limit" (Eagles)'],
+    pattern:'STRONG – weak – weak | STRONG – weak – weak',
+    tips:'The off-beats create a forward-rolling momentum. Syncopating beat 2 adds jazz flavor. Hemiola (phrasing in 2 against 3) creates rhythmic tension.' },
+  { cat:'simple', sig:'4/4', name:'Common Time (Simple Quadruple)', beats:4, subdivision:2,
+    feel:'The most common meter in Western music. Two secondary accents on beats 2 and 4.',
+    genres:['Pop','Rock','Jazz','R&B','Classical','Hip-hop','Blues'],
+    examples:['Almost every pop/rock song','Bach fugues','Jazz standards'],
+    pattern:'STRONG – weak – medium – weak | STRONG – weak – medium – weak',
+    tips:'Beats 2 and 4 are the "backbeat" in rock/pop (snare hits). Jazz swings the 8th notes. Syncopating the and-of-2 and and-of-4 creates push-and-pull groove.' },
+  { cat:'simple', sig:'2/2', name:'Cut Time (Alla Breve)', beats:2, subdivision:2,
+    feel:'4/4 felt as two half-note beats. Faster, stronger forward motion.',
+    genres:['March','Overture','Fugue','Bluegrass','Folk'],
+    examples:['Most Sousa marches (felt in 2)','Baroque overtures','Fast bluegrass'],
+    pattern:'STRONG – weak (in half-notes)',
+    tips:'Conducting in 2 smooths out fast tempos. The half note is the pulse unit. Strings of 8th notes create a relentless drive.' },
+
+  // COMPOUND
+  { cat:'compound', sig:'6/8', name:'Compound Duple', beats:2, subdivision:3,
+    feel:'Two groups of three 8th notes. A "lilting" 2 — each beat is a dotted quarter.',
+    genres:['Jig','Barcarolle','Siciliano','Rock ballad','Gospel'],
+    examples:['"When the Saints Go Marching In"','"Norwegian Wood" (Beatles)','Irish jigs'],
+    pattern:'STRONG – med – weak – medium – med – weak',
+    tips:'At fast tempos, feel it as 2. At slow tempos, count all 6 eighths. The 6/8 vs 3/4 ambiguity ("2 against 3") is a rich compositional device.' },
+  { cat:'compound', sig:'9/8', name:'Compound Triple', beats:3, subdivision:3,
+    feel:'Three groups of three. Like a flowing 3/4 with triplet subdivisions.',
+    genres:['Slow jig','Baroque music','Some classical pieces'],
+    examples:['Bach\'s "Jesu, Joy of Man\'s Desiring" (9/8 feel)','Celtic slow jigs'],
+    pattern:'STRONG – – medium – – weak – –',
+    tips:'Rare in pop. Creates a dreamy, flowing quality. Each beat subdivides into graceful triplets.' },
+  { cat:'compound', sig:'12/8', name:'Compound Quadruple', beats:4, subdivision:3,
+    feel:'Four groups of three — a shuffled 4/4. The blues shuffle feel.',
+    genres:['Blues','Soul','R&B','Gospel','Slow rock'],
+    examples:['"The Thrill Is Gone" (B.B. King)','"A Change Is Gonna Come" (Sam Cooke)','Many blues standards'],
+    pattern:'STRONG – – medium – – STRONG – – medium – –',
+    tips:'The triplet subdivision gives the blues "shuffle" feel. Try writing long, spacious melodies — the triplets give natural breathing room.' },
+
+  // ODD / ASYMMETRIC
+  { cat:'odd', sig:'5/4', name:'Quintuple', beats:5, subdivision:2,
+    feel:'Grouped as 2+3 or 3+2. Has an inherent forward-leaning urgency.',
+    genres:['Jazz','Progressive rock','Film score','Some folk'],
+    examples:['"Take Five" (Dave Brubeck — 5/4)','Mission Impossible Theme','Radiohead songs'],
+    pattern:'2+3: STRONG–weak | STRONG–weak–weak  or  3+2: reversed',
+    tips:'Decide which grouping (2+3 or 3+2) defines your phrase. 2+3 feels more stable; 3+2 creates more forward lean into the downbeat.' },
+  { cat:'odd', sig:'7/4', name:'Septuple', beats:7, subdivision:2,
+    feel:'Commonly grouped as 4+3, 3+4, or 2+2+3. A sense of controlled asymmetry.',
+    genres:['Progressive rock','Jazz','Film score','Math rock'],
+    examples:['"Money" (Pink Floyd — 7/4)','"Limelight" (Rush)','Various prog compositions'],
+    pattern:'Common: 4+3 (STRONG–w–w–w | STRONG–w–w) or 3+4',
+    tips:'Write a bass or drum pattern that locks in the grouping. 7/4 can feel almost like 4/4 with a hiccup — embrace or hide that lurch.' },
+  { cat:'odd', sig:'5/8', name:'Quintuple (8th-note pulse)', beats:5, subdivision:1,
+    feel:'Faster than 5/4 — 8th notes are the pulse. Grouped 2+3 or 3+2. Greek, Balkan, folk.',
+    genres:['Greek folk','Balkan','Progressive','Film'],
+    examples:['Balkan folk dances','Steve Reich minimalism','Modern jazz'],
+    pattern:'2+3 or 3+2 at 8th-note level',
+    tips:'Balkan musicians group these naturally. Try a repeating 5/8 riff and layer a 4/4 melody over it for polyrhythmic tension.' },
+  { cat:'odd', sig:'7/8', name:'Septuple (8th-note pulse)', beats:7, subdivision:1,
+    feel:'Asymmetric 8th-note meter, common in Balkan, Indian, and prog music.',
+    genres:['Balkan folk','Indian','Progressive rock','Math rock'],
+    examples:['Bulgarian folk dances (many in 7/8)','Meshuggah compositions','Don Ellis big band'],
+    pattern:'3+4, 4+3, or 2+2+3 groupings',
+    tips:'The uneven grouping makes the downbeat feel earned. Ostinato patterns in 7/8 create hypnotic loops. Essential for Balkan-influenced writing.' },
+  { cat:'odd', sig:'11/8', name:'Hendecuple', beats:11, subdivision:1,
+    feel:'Rare in Western pop, common in some Indian and experimental music. Deeply complex.',
+    genres:['Indian classical','Experimental','Prog','Modern jazz'],
+    examples:['Dave Brubeck Quartet explorations','Carnatic tala compositions','Frank Zappa'],
+    pattern:'Typically 4+4+3, 3+4+4, or 2+3+3+3',
+    tips:'Write a short ostinato first to internalize the loop. Think of it as 4/4 with 3 extra beats attached.' },
+
+  // ADDITIVE / MIXED
+  { cat:'additive', sig:'3+3+2 / 8', name:'Tresillo / Clave Pattern', beats:8, subdivision:1,
+    feel:'The core of Cuban, Afro-Cuban, and Latin music. Three attacks in 8 beats: beat 1, beat 4, beat 7.',
+    genres:['Cuban','Salsa','Rumba','Reggaeton','Pop'],
+    examples:['Son clave','Practically all salsa music','Many pop songs (e.g. "Get Lucky" Daft Punk)'],
+    pattern:'X – – X – – X –  (beats 1, 4, 7 of 8)',
+    tips:'The tresillo creates rhythmic forward motion across the bar. Reggaeton\'s "dembow" is a variant. Layer it against a 4/4 straight kick pattern.' },
+  { cat:'additive', sig:'Aksak / Irregular', name:'Aksak (Additive Rhythm)', beats:null, subdivision:1,
+    feel:'Additive rhythms like 2+2+3+2 used in Turkish, Balkan, and Central Asian music. Each "beat" has different length.',
+    genres:['Turkish','Balkan','Central Asian','Bulgarian folk'],
+    examples:['Bulgarian wedding music (various asymmetric patterns)','Turkish classical music','Armenian folk dances'],
+    pattern:'Variable — sums of 2s and 3s',
+    tips:'Think of aksak as "limping" — uneven groups that never settle into a simple pulse. A powerful contrast tool when alternating with regular bars.' },
+  { cat:'additive', sig:'Mixed Meter', name:'Changing Time Signatures', beats:null, subdivision:null,
+    feel:'Different time signatures across consecutive bars (e.g. 4/4, 3/4, 5/4). Creates unpredictability and speech-like rhythm.',
+    genres:['Classical 20th century','Stravinsky','Progressive rock','Film'],
+    examples:['"The Rite of Spring" (Stravinsky)','Frank Zappa compositions','Björk productions'],
+    pattern:'e.g. | 4/4 | 3/4 | 4/4 | 5/4 |',
+    tips:'Follow the natural speech rhythm of lyrics. Let melody phrases dictate bar lengths rather than forcing equal-length measures.' },
+
+  // COMPLEX / POLYRHYTHMIC
+  { cat:'complex', sig:'Hemiola', name:'Hemiola (3-against-2)', beats:null, subdivision:null,
+    feel:'Playing 3 notes against 2 (or 2 against 3). Creates metric ambiguity and forward tension.',
+    genres:['Classical','Baroque','Latin','Jazz','African'],
+    examples:['Brahms symphonies','Bossa nova rhythms','West African drumming','Many Chopin pieces'],
+    pattern:'2+2+2 against 3+3 (within same time span)',
+    tips:'In 6/8, you can feel either 2 dotted quarters or 3 quarter notes — that\'s hemiola. Use it to shift perceived pulse temporarily.' },
+  { cat:'complex', sig:'Polyrhythm', name:'Polyrhythm (e.g. 4-against-3)', beats:null, subdivision:null,
+    feel:'Two or more independent rhythmic streams with different pulses played simultaneously.',
+    genres:['West African','Cuban','Jazz','Classical','Electronic'],
+    examples:['West African djembe ensembles','Coltrane\'s "A Love Supreme" period','Steve Reich phasing pieces'],
+    pattern:'Each voice in its own meter simultaneously',
+    tips:'Start with 3-against-2 (6 units, one voice hits every 2, the other every 3). Build complexity gradually. West African music is built entirely on this.' },
+  { cat:'complex', sig:'Free Time / Rubato', name:'Free Time / Rubato', beats:null, subdivision:null,
+    feel:'No fixed pulse. Rhythm follows expressiveness, phrasing, and feeling.',
+    genres:['Classical cadenza','Flamenco','Folk ballads','Jazz ballads','Electronic ambient'],
+    examples:['Chopin nocturnes (rubato)','Flamenco (libre sections)','Bill Evans ballads'],
+    pattern:'No pattern — follows musical expression',
+    tips:'Use rubato sparingly for maximum effect. Establish a pulse first so the audience has context for when you abandon it. Even "free" playing has internal logic.' },
+];
+
+function buildTimeSignatures() {
+  const cat = document.getElementById('time-cat').value;
+  const filtered = cat === 'all' ? TIME_SIGNATURES : TIME_SIGNATURES.filter(t => t.cat === cat);
+
+  let html = '';
+  filtered.forEach(t => {
+    const catColors = { simple:'var(--accent3)', compound:'var(--accent4)', odd:'var(--accent2)', additive:'var(--accent)', complex:'#a088ff' };
+    const col = catColors[t.cat] || 'var(--accent)';
+    html += `<div class="card" style="margin-bottom:14px;padding:16px">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+        <div style="background:${col};color:#000;font-size:1.2rem;font-weight:900;border-radius:8px;padding:6px 14px;white-space:nowrap">${t.sig}</div>
+        <div>
+          <div style="font-weight:700;font-size:0.95rem">${t.name}</div>
+          <div style="font-size:0.8rem;color:var(--muted)">${t.cat.charAt(0).toUpperCase()+t.cat.slice(1)} meter</div>
+        </div>
+      </div>
+      <div class="detail-box" style="margin-bottom:10px">${t.feel}</div>`;
+
+    if (t.pattern) {
+      html += `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:8px"><strong style="color:var(--text)">Pattern:</strong> <span style="font-family:monospace;color:${col}">${t.pattern}</span></div>`;
+    }
+    if (t.beats) {
+      html += `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:8px"><strong style="color:var(--text)">Beats per measure:</strong> ${t.beats} &nbsp;·&nbsp; <strong style="color:var(--text)">Subdivision:</strong> ${t.subdivision}-note groups</div>`;
+    }
+    if (t.genres?.length) {
+      html += `<div style="margin-bottom:8px">${t.genres.map(g => `<span class="tag">${g}</span>`).join('')}</div>`;
+    }
+    if (t.examples?.length) {
+      html += `<details><summary>Listen examples <span style="font-size:0.75rem">(${t.examples.length})</span></summary><div><ul class="suggestion-list" style="padding-left:0">`;
+      t.examples.forEach(e => html += `<li>🎵 ${e}</li>`);
+      html += `</ul></div></details>`;
+    }
+    html += `<div style="font-size:0.82rem;margin-top:10px;padding:10px 14px;background:var(--surface2);border-radius:7px;border-left:3px solid ${col}"><strong style="color:${col}">Writing tip:</strong> ${t.tips}</div>`;
+    html += `</div>`;
+  });
+
+  document.getElementById('time-output').innerHTML = html || '<div class="empty-state"><div class="icon">🥁</div><p>Select a category.</p></div>';
+}
+
+// ─── PWA Install ──────────────────────────────────────────────────────────────
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('install-btn').style.display = 'block';
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-btn').style.display = 'none';
+  deferredInstallPrompt = null;
+});
+function installApp() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; document.getElementById('install-btn').style.display = 'none'; });
+  }
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildKey();
+buildProgressions();
+buildTimeSignatures();
+</script>
+</body>
+</html>
