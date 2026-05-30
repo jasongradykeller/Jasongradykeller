@@ -1,0 +1,18 @@
+{
+  "name": "Music Writing Assistant",
+  "short_name": "Music Asst",
+  "description": "Chords, scales, inversions, world music, and time signatures for composers and musicians.",
+  "start_url": "/music-assistant.html",
+  "display": "standalone",
+  "background_color": "#0d0d14",
+  "theme_color": "#0d0d14",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
